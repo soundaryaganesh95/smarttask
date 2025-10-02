@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Task Manager</title>
+<style>
+    body { font-family: Arial, sans-serif; padding: 20px; background:#e75d5d; }
+    h1 { text-align: center; }
+    form { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, button { padding: 5px; font-size: 16px; }
+    #taskList { display: flex; flex-direction: column; gap: 10px; }
+    .task-card { border: 1px solid #4e2ab1; padding: 10px; background: #fff; border-radius: 5px; }
+    .task-card.completed { background: #6cae6c; }
+    button { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>Smart Task Manager</h1>
+
+<form id="taskForm">
+    <input type="text" id="title" placeholder="Task title" required>
+    <select id="priority">
+        <option value="Normal">Normal</option>
+        <option value="High">High</option>
+        <option value="Low">Low</option>
+    </select>
+    <input type="date" id="dueDate">
+    <button type="submit">Add Task</button>
+</form>
+
+<div id="taskList"></div>
+
+<script>
+    // Task & TaskManager classes
+    class Task {
+        constructor(id, title, priority='Normal', dueDate=null){
+            this.id = id;
+            this.title = title;
+            this.priority = priority;
+            this.dueDate = dueDate;
+            this.completed = false;
+        }
+        markComplete(){ this.completed = true; }
+    }
+
+    class TaskManager {
+        constructor(){
+            this.tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        }
+        save(){ localStorage.setItem('tasks', JSON.stringify(this.tasks)); }
+        addTask(title, priority, dueDate){
+            if(!title) throw new Error("Task title is required!");
+            const newTask = new Task(Date.now(), title, priority, dueDate);
+            this.tasks.push(newTask);
+            this.save();
+            return newTask;
+        }
+        deleteTask(id){
+            this.tasks = this.tasks.filter(t=>t.id !== id);
+            this.save();
+        }
+        markTaskComplete(id){
+            const task = this.tasks.find(t=>t.id === id);
+            if(task) task.markComplete();
+            this.save();
+        }
+        filterTasks(filter={}){
+            return this.tasks.filter(task=>{
+                if(filter.status){
+                    const completed = filter.status==='completed';
+                    if(task.completed !== completed) return false;
+                }
+                if(filter.priority && task.priority !== filter.priority) return false;
+                return true;
+            });
+        }
+    }
+
+    // Initialize
+    const taskManager = new TaskManager();
+    const taskForm = document.getElementById('taskForm');
+    const taskList = document.getElementById('taskList');
+    const titleInput = document.getElementById('title');
+    const priorityInput = document.getElementById('priority');
+    const dueDateInput = document.getElementById('dueDate');
+
+    // Render tasks
+    function renderTasks(tasks = taskManager.tasks){
+        taskList.innerHTML = '';
+        tasks.forEach(task=>{
+            const card = document.createElement('div');
+            card.className = 'task-card' + (task.completed ? ' completed' : '');
+            card.innerHTML = `
+                <h3>${task.title} ${task.completed ? '✅' : ''}</h3>
+                <p>Priority: ${task.priority}</p>
+                <p>Due: ${task.dueDate || 'N/A'}</p>
+                <button class="complete-btn" data-id="${task.id}">Complete</button>
+                <button class="delete-btn" data-id="${task.id}">Delete</button>
+            `;
+            taskList.appendChild(card);
+        });
+    }
+
+    // Form submit
+    taskForm.addEventListener('submit', e=>{
+        e.preventDefault();
+        try{
+            taskManager.addTask(titleInput.value, priorityInput.value, dueDateInput.value);
+            renderTasks();
+            taskForm.reset();
+        }catch(err){
+            alert(err.message);
+        }
+    });
+
+    // Event delegation
+    taskList.addEventListener('click', e=>{
+        const id = parseInt(e.target.dataset.id);
+        if(e.target.classList.contains('delete-btn')){
+            taskManager.deleteTask(id);
+            renderTasks();
+        } else if(e.target.classList.contains('complete-btn')){
+            taskManager.markTaskComplete(id);
+            renderTasks();
+        }
+    });
+
+    // Async fetch example
+    async function loadSuggestions(){
+        try{
+            const res = await fetch('https://jsonplaceholder.typicode.com/todos?_limit=3');
+            const suggestions = await res.json();
+            console.log('Task suggestions:', suggestions);
+        }catch(err){
+            console.error('Failed to load suggestions', err);
+        }
+    }
+
+    renderTasks();
+    loadSuggestions();
+</script>
+
+</body>
+</html>
